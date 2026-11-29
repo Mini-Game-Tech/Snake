@@ -1,4 +1,4 @@
-using System.Numerics;
+using System;
 using Raylib_cs;
 using Snake.Audio;
 using Snake.Rendering;
@@ -9,137 +9,68 @@ public sealed class HowToPlayScreen : IScreen
 {
     private readonly ScreenManager _screenManager;
     private readonly AudioManager _audio;
+    private readonly Shaders _shaders;
+    private readonly Action _requestExit;
 
-    private float _animTime;
-    private int _currentPage = 0;
-    private readonly int _totalPages;
-
-    // Pagine di istruzioni
-    private readonly string[][] _pages = new string[][]
-    {
-        new string[]
-        {
-            "WELCOME TO SNAKE ARCADE!",
-            "",
-            "YOUR GOAL:",
-            "EAT THE FOOD TO GROW",
-            "AVOID HITTING YOURSELF OR WALLS",
-            "COLLECT ALL FOOD TO WIN!",
-            "",
-            "CONTROLS:",
-            "W / UP ARROW - MOVE UP",
-            "S / DOWN ARROW - MOVE DOWN",
-            "A / LEFT ARROW - MOVE LEFT",
-            "D / RIGHT ARROW - MOVE RIGHT",
-            "M - MUTE / UNMUTE SOUND",
-            "F1 - TOGGLE CRT SHADER",
-            "",
-            "COLLECT THE GLOWING FOOD",
-            "FOR EXTRA POINTS!"
-        },
-        new string[]
-        {
-            "POWER-UPS & SPECIALS",
-            "",
-            "AS YOU PLAY, YOU'LL NOTICE:",
-            "• SPEED INCREASES AS YOU EAT MORE",
-            "• PARTICLE EFFECTS ON EACH MEAL",
-            "• SHAKE WHEN YOU TURN QUICKLY",
-            "• VICTORY WHEN ALL Food IS EATEN",
-            "• GAME OVER ON COLLISION",
-            "",
-            "STRATEGY TIPS:",
-            "• PLAN AHEAD - THINK 3-4 MOVES",
-            "• DON'T GET CORNERED",
-            "• COLLECT PATTERNS FOR BONUSES",
-            "• THE SNAKE GETS FASTER OVER TIME",
-            "",
-            "PRESS ANY KEY TO CONTINUE →"
-        }
-    };
-
-    public HowToPlayScreen(ScreenManager screenManager, AudioManager audio)
+    public HowToPlayScreen(
+        ScreenManager screenManager,
+        AudioManager audio,
+        Shaders shaders,
+        Action requestExit)
     {
         _screenManager = screenManager;
         _audio = audio;
-        _totalPages = _pages.Length;
+        _shaders = shaders;
+        _requestExit = requestExit;
     }
 
-    public void Enter() => _animTime = 0f;
+    public void Enter()
+    {
+    }
 
-    public void Exit() { }
+    public void Exit()
+    {
+    }
 
     public void Update(float dt)
     {
-        _animTime += dt;
+        if (Raylib.IsKeyPressed(KeyboardKey.M))
+            _audio.ToggleMute();
 
-        // Navigate pages with Up/Down or Space
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Down) ||
-            Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Enter))
+        if (Raylib.IsKeyPressed(KeyboardKey.Escape) ||
+            Raylib.IsKeyPressed(KeyboardKey.Enter) ||
+            Raylib.IsKeyPressed(KeyboardKey.Space))
         {
-            _currentPage++;
-            if (_currentPage >= _totalPages) _currentPage = 0;
             _audio.PlayTurn();
-        }
-
-        // Go back with Escape or B
-        if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.B))
-        {
-            _screenManager.ChangeScreen(new MainMenuScreen(_screenManager, _audio));
+            _screenManager.ChangeScreen(new MenuScreen(_screenManager, _audio, _shaders, _requestExit));
         }
     }
 
     public void Draw()
     {
+        Raylib.ClearBackground(Palette.Background);
+
         int w = Raylib.GetScreenWidth();
         int h = Raylib.GetScreenHeight();
         int cx = w / 2;
 
-        // Sfondo graduale
-        for (int y = 0; y < h; y++)
-        {
-            float t = (float)y / h;
-            Color c = Color.Lerp(new Color(14, 17, 24, 255), new Color(22, 27, 38, 255), t);
-            Raylib.DrawLine(0, y, w, y, c);
-        }
+        const int gridStep = 48;
+        for (int x = 0; x < w; x += gridStep)
+            Raylib.DrawLine(x, 0, x, h, Palette.GridLine);
+        for (int y = 0; y < h; y += gridStep)
+            Raylib.DrawLine(0, y, w, y, Palette.GridLine);
 
-        // Intro title
-        int titleY = (int)(h * 0.1f);
-        PixelFont.DrawCentered("HOW TO PLAY", cx, titleY, 24, new Color(74, 222, 128));
+        PixelFont.DrawCentered("HOW TO PLAY", cx, (int)(h * 0.14f), 7, Palette.SnakeHead);
 
-        // Pagina corrente
-        int pageY = (int)(h * 0.25f);
-        int startX = cx - 180;
-        int lineHeight = 22;
+        int y0 = (int)(h * 0.28f);
+        int gap = 42;
 
-        for (int i = 0; i < _pages[_currentPage].Length; i++)
-        {
-            string line = _pages[_currentPage][i];
-            if (string.IsNullOrEmpty(line)) { pageY += lineHeight * 2; continue; }
+        PixelFont.DrawCentered("MOVE: WASD OR ARROW KEYS", cx, y0, 3, Palette.TextPrimary);
+        PixelFont.DrawCentered("EAT FOOD TO GROW AND SCORE", cx, y0 + gap, 3, Palette.Food);
+        PixelFont.DrawCentered("AVOID WALLS AND YOUR TAIL", cx, y0 + gap * 2, 3, Palette.SnakeDead);
+        PixelFont.DrawCentered("ESC OR P: PAUSE GAME", cx, y0 + gap * 3, 3, Palette.TextPrimary);
+        PixelFont.DrawCentered("M: MUTE AUDIO   F1: CRT SHADER", cx, y0 + gap * 4, 3, Palette.TextMuted);
 
-            Color lineColor;
-            if (line.StartsWith("WELCOME") || line.StartsWith("CONTROLS") ||
-                line.StartsWith("COLLECT") || line.StartsWith("STRATEGY"))
-            {
-                lineColor = new Color(74, 222, 128);
-            }
-            else if (line.StartsWith("YOUR GOAL:") || line.StartsWith("POWER-UPS") ||
-                     line.StartsWith("AS YOU PLAY"))
-            {
-                lineColor = new Color(251, 189, 50);
-            }
-            else
-            {
-                lineColor = new Color(241, 245, 249);
-            }
-
-            PixelFont.DrawCentered(line, cx, pageY + i * lineHeight, 5, lineColor);
-        }
-
-        // Page indicator
-        PixelFont.DrawCentered($"PAGE {_currentPage + 1} OF {_totalPages}", cx, h - 80, 4, new Color(148, 163, 184));
-
-        // Back instruction
-        PixelFont.DrawCentered("PRESS ESC OR B TO RETURN MENU", cx, h - 40, 3, new Color(100, 120, 140));
+        PixelFont.DrawCentered("> PRESS ENTER OR ESC TO BACK <", cx, (int)(h * 0.78f), 3, Palette.SnakeHead);
     }
 }

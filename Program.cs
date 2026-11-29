@@ -19,40 +19,52 @@ internal static class Program
         Raylib.InitAudioDevice();
         Raylib.SetTargetFPS(TargetFps);
 
-        using var audio = new AudioManager();
-        using var shaders = new Shaders();
-        var screenManager = new ScreenManager();
-        screenManager.ChangeScreen(new MenuScreen(screenManager, audio));
+        bool shouldExit = false;
 
-        while (!Raylib.WindowShouldClose())
+        try
         {
-            float dt = Math.Min(Raylib.GetFrameTime(), 0.05f);
+            using var audio = new AudioManager();
+            using var shaders = new Shaders();
+            var screenManager = new ScreenManager();
+            screenManager.ChangeScreen(new MenuScreen(
+                screenManager,
+                audio,
+                shaders,
+                () => shouldExit = true
+            ));
 
-            if (Raylib.IsKeyPressed(KeyboardKey.F1))
-                shaders.Enabled = !shaders.Enabled;
-
-            shaders.Update(dt);
-            screenManager.Update(dt);
-
-            Raylib.BeginDrawing();
-            if (shaders.Enabled)
+            while (!Raylib.WindowShouldClose() && !shouldExit)
             {
-                shaders.BeginScene();
-                screenManager.Draw();
-                shaders.EndSceneAndPresent();
+                float dt = Math.Min(Raylib.GetFrameTime(), 0.05f);
+
+                if (Raylib.IsKeyPressed(KeyboardKey.F1))
+                    shaders.Enabled = !shaders.Enabled;
+
+                shaders.Update(dt);
+                screenManager.Update(dt);
+
+                Raylib.BeginDrawing();
+                if (shaders.Enabled)
+                {
+                    shaders.BeginScene();
+                    screenManager.Draw();
+                    shaders.EndSceneAndPresent();
+                }
+                else
+                {
+                    screenManager.Draw();
+                }
+                Raylib.EndDrawing();
             }
-            else
-            {
-                screenManager.Draw();
-            }
-            Raylib.EndDrawing();
         }
-
-        if (Raylib.IsAudioDeviceReady())
+        finally
         {
-            Raylib.CloseAudioDevice();
-        }
+            if (Raylib.IsAudioDeviceReady())
+            {
+                Raylib.CloseAudioDevice();
+            }
 
-        Raylib.CloseWindow();
+            Raylib.CloseWindow();
+        }
     }
 }

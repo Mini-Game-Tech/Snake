@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Raylib_cs;
 using Snake.Audio;
 using Snake.Rendering;
@@ -10,96 +9,106 @@ public sealed class PauseScreen : IScreen
 {
     private readonly ScreenManager _screenManager;
     private readonly AudioManager _audio;
-    private readonly PlayScreen? _pausedScreen;
+    private readonly Shaders _shaders;
+    private readonly Action _requestExit;
+    private readonly PlayScreen _pausedScreen;
     private readonly float _initialTickInterval;
 
-    private readonly (string Label, float TickInterval)[] _difficulties =
-    [
-        ("CHILL", 0.16f),
-        ("ARCADE", 0.125f),
-        ("TURBO", 0.085f)
-    ];
+    private readonly string[] _options = ["RESUME", "RESTART", "MAIN MENU"];
+    private int _selectedIndex;
 
-    private int _selectedDifficulty = 1;
-    private float _animTime;
-
-    public PauseScreen(ScreenManager screenManager, AudioManager audio, PlayScreen pausedScreen, float initialTickInterval)
-        : this(screenManager, audio)
+    public PauseScreen(
+        ScreenManager screenManager,
+        AudioManager audio,
+        Shaders shaders,
+        Action requestExit,
+        PlayScreen pausedScreen,
+        float initialTickInterval)
     {
+        _screenManager = screenManager;
+        _audio = audio;
+        _shaders = shaders;
+        _requestExit = requestExit;
         _pausedScreen = pausedScreen;
         _initialTickInterval = initialTickInterval;
     }
 
-    private PauseScreen(ScreenManager screenManager, AudioManager audio)
-    {
-        _screenManager = screenManager;
-        _audio = audio;
-    }
-
-    public void Enter() => _animTime = 0f;
+    public void Enter() => _selectedIndex = 0;
     public void Exit() { }
 
     public void Update(float dt)
     {
-        _animTime += dt;
-
-        if (Raylib.IsKeyPressed(KeyboardKey.M))
-            _audio.ToggleMute();
-
-        if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A))
+        if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.P))
         {
-            _selectedDifficulty = (_selectedDifficulty - 1 + _difficulties.Length) % _difficulties.Length;
+            _audio.PlayTurn();
+            _screenManager.ChangeScreen(_pausedScreen);
+            return;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+        {
+            _selectedIndex = (_selectedIndex - 1 + _options.Length) % _options.Length;
             _audio.PlayTurn();
         }
-        else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D))
+        else if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
         {
-            _selectedDifficulty = (_selectedDifficulty + 1) % _difficulties.Length;
+            _selectedIndex = (_selectedIndex + 1) % _options.Length;
             _audio.PlayTurn();
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
         {
-            _audio.PlayEat(2);
-            float tick = _difficulties[_selectedDifficulty].TickInterval;
-            _screenManager.ChangeScreen(new PlayScreen(_screenManager, _audio, tick));
+            _audio.PlayEat(1);
+            ExecuteSelection();
         }
     }
 
     public void Draw()
     {
-        Raylib.ClearBackground(Palette.Background);
+        _pausedScreen.Draw();
 
         int w = Raylib.GetScreenWidth();
         int h = Raylib.GetScreenHeight();
         int cx = w / 2;
 
-        // Griglia decorativa sottile sullo sfondo
-        const int step = 48;
-        for (int x = 0; x < w; x += step)
-            Raylib.DrawLine(x, 0, x, h, Palette.GridLine);
-        for (int y = 0; y < h; y += step)
-            Raylib.DrawLine(0, y, w, y, Palette.GridLine);
+        Raylib.DrawRectangle(0, 0, w, h, new Color(10, 13, 19, 195));
 
-        // Titolo con leggera fluttuazione verticale
-        int titleY = (int)(h * 0.24f + MathF.Sin(_animTime * 2.5f) * 6f);
-        PixelFont.DrawCentered("SNAKE", cx, titleY, 12, Palette.SnakeHead);
-        PixelFont.DrawCentered("ARCADE EDITION", cx, titleY + 100, 3, Palette.TextMuted);
+        PixelFont.DrawCentered("PAUSED", cx, (int)(h * 0.28f), 8, Palette.TextPrimary);
 
-        // Selettore difficolta
-        int diffY = (int)(h * 0.50f);
-        PixelFont.DrawCentered("SPEED MODE", cx, diffY - 32, 2, Palette.TextMuted);
-
-        string diffLabel = $"<  {_difficulties[_selectedDifficulty].Label}  >";
-        PixelFont.DrawCentered(diffLabel, cx, diffY, 4, Palette.Food);
-
-        // Call to action lampeggiante
-        bool blink = ((int)(_animTime * 2.4f) % 2) == 0;
-        if (blink)
+        int startY = (int)(h * 0.46f);
+        for (int i = 0; i < _options.Length; i++)
         {
-            PixelFont.DrawCentered("PRESS ENTER TO START", cx, (int)(h * 0.66f), 3, Palette.TextPrimary);
+            bool selected = i == _selectedIndex;
+            string label = selected ? $"> {_options[i]} <" : _options[i];
+            Color color = selected ? Palette.SnakeHead : Palette.TextMuted;
+            PixelFont.DrawCentered(label, cx, startY + i * 48, 4, color);
         }
+    }
 
-        // Controlli
-        PixelFont.DrawCentered("WASD / ARROWS TO MOVE   -   M TO MUTE   -   F1 CRT", cx, h - 56, 2, Palette.TextMuted);
+    private void ExecuteSelection()
+    {
+        switch (_selectedIndex)
+        {
+            case 0:
+                _screenManager.ChangeScreen(_pausedScreen);
+                break;
+            case 1:
+                _screenManager.ChangeScreen(new PlayScreen(
+                    _screenManager,
+                    _audio,
+                    _shaders,
+                    _requestExit,
+                    _initialTickInterval
+                ));
+                break;
+            case 2:
+                _screenManager.ChangeScreen(new MenuScreen(
+                    _screenManager,
+                    _audio,
+                    _shaders,
+                    _requestExit
+                ));
+                break;
+        }
     }
 }

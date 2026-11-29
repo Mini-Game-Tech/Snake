@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Raylib_cs;
 using Snake.Audio;
@@ -12,6 +13,8 @@ public sealed class PlayScreen : IScreen
 
     private readonly ScreenManager _screenManager;
     private readonly AudioManager _audio;
+    private readonly Shaders _shaders;
+    private readonly Action _requestExit;
     private readonly float _initialTickInterval;
 
     private readonly Game _game;
@@ -25,10 +28,17 @@ public sealed class PlayScreen : IScreen
     private float _endTransitionTimer;
     private bool _pendingEndScreen;
 
-    public PlayScreen(ScreenManager screenManager, AudioManager audio, float initialTickInterval = 0.125f)
+    public PlayScreen(
+        ScreenManager screenManager,
+        AudioManager audio,
+        Shaders shaders,
+        Action requestExit,
+        float initialTickInterval = 0.125f)
     {
         _screenManager = screenManager;
         _audio = audio;
+        _shaders = shaders;
+        _requestExit = requestExit;
         _initialTickInterval = initialTickInterval;
         _game = new Game(width: 20, height: 20, initialTickInterval: initialTickInterval);
     }
@@ -39,7 +49,6 @@ public sealed class PlayScreen : IScreen
         _game.OnFoodEaten += HandleFoodEaten;
         _game.OnGameOver += HandleGameOver;
 
-        // Resetta solo al primo ingresso, non quando si rientra dalla pausa
         if (!_initialized)
         {
             _initialized = true;
@@ -65,7 +74,14 @@ public sealed class PlayScreen : IScreen
             (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.P)))
         {
             _audio.PlayTurn();
-            _screenManager.ChangeScreen(new PauseScreen(_screenManager, _audio, this, _initialTickInterval));
+            _screenManager.ChangeScreen(new PauseScreen(
+                _screenManager,
+                _audio,
+                _shaders,
+                _requestExit,
+                this,
+                _initialTickInterval
+            ));
             return;
         }
 
@@ -93,6 +109,8 @@ public sealed class PlayScreen : IScreen
                 _screenManager.ChangeScreen(new GameOverScreen(
                     _screenManager,
                     _audio,
+                    _shaders,
+                    _requestExit,
                     this,
                     _game.Score,
                     best,
