@@ -1,4 +1,5 @@
 ﻿using Raylib_cs;
+using Snake.Audio;
 using Snake.Screen;
 
 namespace Snake;
@@ -16,12 +17,13 @@ internal static class Program
         Raylib.InitAudioDevice();
         Raylib.SetTargetFPS(TargetFps);
 
+        using var audio = new AudioManager();
         var screenManager = new ScreenManager();
-        screenManager.ChangeScreen(new PlayScreen());
+        screenManager.ChangeScreen(new PlayScreen(audio));
 
         while (!Raylib.WindowShouldClose())
         {
-            // Clamp dt per stabilità fisica/logica in caso di pause o resize
+            // Clamp dt per stabilita fisica/logica in caso di pause o resize
             float dt = Math.Min(Raylib.GetFrameTime(), 0.05f);
 
             screenManager.Update(dt);

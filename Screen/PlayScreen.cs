@@ -1,5 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
+using Snake.Audio;
 using Snake.Core;
 using Snake.Rendering;
 
@@ -11,11 +12,19 @@ public sealed class PlayScreen : IScreen
     private readonly Render _render = new();
     private readonly ParticleSystem _particles = new();
     private readonly ScreenShake _shake = new();
+    private readonly AudioManager _audio;
 
     private ArenaLayout _lastLayout;
+    private int _eatStreak;
+
+    public PlayScreen(AudioManager audio)
+    {
+        _audio = audio;
+    }
 
     public void Enter()
     {
+        _game.OnDirectionChanged += HandleDirectionChanged;
         _game.OnFoodEaten += HandleFoodEaten;
         _game.OnGameOver += HandleGameOver;
         RestartRun();
@@ -23,12 +32,18 @@ public sealed class PlayScreen : IScreen
 
     public void Exit()
     {
+        _game.OnDirectionChanged -= HandleDirectionChanged;
         _game.OnFoodEaten -= HandleFoodEaten;
         _game.OnGameOver -= HandleGameOver;
     }
 
     public void Update(float dt)
     {
+        if (Raylib.IsKeyPressed(KeyboardKey.M))
+        {
+            _audio.ToggleMute();
+        }
+
         if (IsRestartRequested())
         {
             RestartRun();
@@ -48,13 +63,21 @@ public sealed class PlayScreen : IScreen
 
     private void RestartRun()
     {
+        _eatStreak = 0;
         _particles.Clear();
         _shake.Reset();
         _game.Reset();
     }
 
+    private void HandleDirectionChanged(Direction _)
+    {
+        _audio.PlayTurn();
+    }
+
     private void HandleFoodEaten()
     {
+        _audio.PlayEat(_eatStreak++);
+
         Vector2 pos = _lastLayout.CellCenter(_game.Food.Position);
         _particles.EmitBurst(pos, Palette.Food, count: 20, minSpeed: 60f, maxSpeed: 230f);
         _shake.AddTrauma(0.22f);
@@ -62,6 +85,9 @@ public sealed class PlayScreen : IScreen
 
     private void HandleGameOver()
     {
+        _eatStreak = 0;
+        _audio.PlayGameOver();
+
         Vector2 headPos = _lastLayout.InterpolatedCellCenter(
             _game.Snake.Segments[0].Previous,
             _game.Snake.Segments[0].Current,
