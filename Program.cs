@@ -15,7 +15,7 @@ internal static class Program
     {
         Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
         Raylib.InitWindow(InitialWidth, InitialHeight, "Snake");
-        Raylib.SetExitKey(KeyboardKey.Null); // Evita che ESC chiuda subito la finestra invece di aprire PauseScreen
+        Raylib.SetExitKey(KeyboardKey.Null);
         Raylib.InitAudioDevice();
         Raylib.SetTargetFPS(TargetFps);
 
