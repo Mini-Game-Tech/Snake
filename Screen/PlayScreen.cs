@@ -8,114 +8,69 @@ namespace Snake.Screen;
 public sealed class PlayScreen : IScreen
 {
     private readonly Game _game = new(width: 20, height: 20, initialTickInterval: 0.13f);
+    private readonly Render _render = new();
+    private readonly ParticleSystem _particles = new();
+    private readonly ScreenShake _shake = new();
+
+    private ArenaLayout _lastLayout;
 
     public void Enter()
     {
-        _game.Reset();
+        _game.OnFoodEaten += HandleFoodEaten;
+        _game.OnGameOver += HandleGameOver;
+        RestartRun();
     }
 
     public void Exit()
     {
+        _game.OnFoodEaten -= HandleFoodEaten;
+        _game.OnGameOver -= HandleGameOver;
     }
 
     public void Update(float dt)
     {
         if (IsRestartRequested())
         {
-            _game.Reset();
+            RestartRun();
             return;
         }
 
         _game.Update(dt);
+        _render.Update(dt);
+        _particles.Update(dt);
+        _shake.Update(dt);
     }
 
     public void Draw()
     {
-        Raylib.ClearBackground(Palette.Background);
+        _render.DrawFrame(_game, _particles, _shake, out _lastLayout);
+    }
 
-        int screenW = Raylib.GetScreenWidth();
-        int screenH = Raylib.GetScreenHeight();
+    private void RestartRun()
+    {
+        _particles.Clear();
+        _shake.Reset();
+        _game.Reset();
+    }
 
-        const int margin = 64;
-        int availW = Math.Max(100, screenW - margin * 2);
-        int availH = Math.Max(100, screenH - margin * 2);
-        int cellSize = Math.Max(8, Math.Min(availW / _game.Grid.Width, availH / _game.Grid.Height));
+    private void HandleFoodEaten()
+    {
+        Vector2 pos = _lastLayout.CellCenter(_game.Food.Position);
+        _particles.EmitBurst(pos, Palette.Food, count: 20, minSpeed: 60f, maxSpeed: 230f);
+        _shake.AddTrauma(0.22f);
+    }
 
-        int arenaW = cellSize * _game.Grid.Width;
-        int arenaH = cellSize * _game.Grid.Height;
-        int originX = (screenW - arenaW) / 2;
-        int originY = (screenH - arenaH) / 2;
-
-        // Sfondo e griglia arena
-        Raylib.DrawRectangle(originX, originY, arenaW, arenaH, Palette.ArenaBg);
-
-        for (int x = 1; x < _game.Grid.Width; x++)
-        {
-            int px = originX + x * cellSize;
-            Raylib.DrawLine(px, originY, px, originY + arenaH, Palette.GridLine);
-        }
-        for (int y = 1; y < _game.Grid.Height; y++)
-        {
-            int py = originY + y * cellSize;
-            Raylib.DrawLine(originX, py, originX + arenaW, py, Palette.GridLine);
-        }
-
-        Raylib.DrawRectangleLines(originX, originY, arenaW, arenaH, Palette.ArenaBorder);
-
-        // Cibo
-        Vector2 foodCenter = new(
-            originX + (_game.Food.Position.X + 0.5f) * cellSize,
-            originY + (_game.Food.Position.Y + 0.5f) * cellSize
+    private void HandleGameOver()
+    {
+        Vector2 headPos = _lastLayout.InterpolatedCellCenter(
+            _game.Snake.Segments[0].Previous,
+            _game.Snake.Segments[0].Current,
+            _game.MoveAlpha
         );
-        Raylib.DrawCircleV(foodCenter, cellSize * 0.58f, Palette.FoodGlow);
-        Raylib.DrawCircleV(foodCenter, cellSize * 0.36f, Palette.Food);
-
-        // Serpente interpolato
-        float alpha = _game.MoveAlpha;
-        var segments = _game.Snake.Segments;
-
-        for (int i = segments.Count - 1; i >= 0; i--)
-        {
-            var seg = segments[i];
-            float interpX = seg.Previous.X + (seg.Current.X - seg.Previous.X) * alpha;
-            float interpY = seg.Previous.Y + (seg.Current.Y - seg.Previous.Y) * alpha;
-
-            Vector2 center = new(
-                originX + (interpX + 0.5f) * cellSize,
-                originY + (interpY + 0.5f) * cellSize
-            );
-
-            Color color = _game.State == GameState.GameOver
-                ? Palette.SnakeDead
-                : (i == 0 ? Palette.SnakeHead : ColorLerp(Palette.SnakeBodyStart, Palette.SnakeBodyEnd, i / (float)Math.Max(1, segments.Count - 1)));
-
-            float radius = i == 0 ? cellSize * 0.44f : cellSize * 0.38f;
-            Raylib.DrawCircleV(center, radius, color);
-        }
-
-        // HUD minimale
-        Raylib.DrawText($"SCORE: {_game.Score}", originX, originY - 36, 24, Palette.TextPrimary);
-        Raylib.DrawText($"BEST: {_game.BestScore}", originX + arenaW - 150, originY - 36, 24, Palette.TextMuted);
-
-        if (_game.State == GameState.GameOver)
-        {
-            const string msg = "GAME OVER - Premi R o INVIO per riprovare";
-            int textW = Raylib.MeasureText(msg, 24);
-            Raylib.DrawText(msg, (screenW - textW) / 2, originY + arenaH + 16, 24, Palette.SnakeDead);
-        }
+        _particles.EmitBurst(headPos, Palette.SnakeDead, count: 36, minSpeed: 90f, maxSpeed: 320f);
+        _shake.AddTrauma(0.65f);
     }
 
     private static bool IsRestartRequested() =>
         Raylib.IsKeyPressed(KeyboardKey.R) || Raylib.IsKeyPressed(KeyboardKey.Enter);
-
-    private static Color ColorLerp(Color a, Color b, float t)
-    {
-        t = Math.Clamp(t, 0f, 1f);
-        return new Color(
-            (byte)(a.R + (b.R - a.R) * t),
-            (byte)(a.G + (b.G - a.G) * t),
-            (byte)(a.B + (b.B - a.B) * t),
-            (byte)(a.A + (b.A - a.A) * t)
-        );
-    }
 }
