@@ -152,4 +152,4 @@ Thank you for contributing to Snake! Your help makes this game better for everyo
 
 ---
 
-**Questions?** Open an issue or contact us at cippisal2003@gmail.com
+**Questions?** Open an issue or contact us at codelab.italia@gmail.com

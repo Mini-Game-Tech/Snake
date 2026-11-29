@@ -13,7 +13,7 @@ Use this table to get the latest supported version with security updates.
 
 If you discover a security vulnerability in this project, please report it responsibly by:
 
-1. **Email**: cippisal2003@gmail.com
+1. **Email**: codelab.italia@gmail.com
 2. **GitHub Issues**: Use the "security" label for vulnerability reports
 
 ### Preferred Reporting Method
@@ -67,4 +67,4 @@ When security fixes are released, they will be:
 
 ### Further Information
 
-For more information on our security practices, contact us at cippisal2003@gmail.com
+For more information on our security practices, contact us at codelab.italia@gmail.com

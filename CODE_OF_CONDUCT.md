@@ -44,4 +44,4 @@ This Code of Conduct is adapted from the [Contributor Convenant](https://www.con
 
 ## Contact
 
-For further questions or to report incidents, please contact: cippisal2003@gmail.com
+For further questions or to report incidents, please contact: codelab.italia@gmail.com
