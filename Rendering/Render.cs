@@ -20,6 +20,7 @@ public sealed class Render
         Game game,
         ParticleSystem particles,
         ScreenShake shake,
+        bool isMuted,
         out ArenaLayout layout)
     {
         int w = Raylib.GetScreenWidth();
@@ -27,20 +28,23 @@ public sealed class Render
 
         layout = _background.ComputeLayout(w, h, game.Grid);
 
-        // Applica screen shake solo all'arena e al mondo di gioco
-        layout = layout with { Origin = layout.Origin + shake.CurrentOffset, Bounds = new Rectangle(
-            layout.Bounds.X + shake.CurrentOffset.X,
-            layout.Bounds.Y + shake.CurrentOffset.Y,
-            layout.Bounds.Width,
-            layout.Bounds.Height
-        )};
+        layout = layout with
+        {
+            Origin = layout.Origin + shake.CurrentOffset,
+            Bounds = new Rectangle(
+                layout.Bounds.X + shake.CurrentOffset.X,
+                layout.Bounds.Y + shake.CurrentOffset.Y,
+                layout.Bounds.Width,
+                layout.Bounds.Height
+            )
+        };
 
         _background.Draw(layout, game.Grid);
         DrawFood(layout, game.Food);
         _snakeRender.Draw(layout, game.Snake, game.MoveAlpha, game.State == GameState.GameOver);
         particles.Draw();
 
-        DrawHud(game, layout, w);
+        DrawHud(game, layout, w, isMuted);
     }
 
     private void DrawFood(ArenaLayout layout, Food food)
@@ -52,29 +56,17 @@ public sealed class Render
         Raylib.DrawCircleV(center, layout.CellSize * 0.35f * pulse, Palette.Food);
     }
 
-    private static void DrawHud(Game game, ArenaLayout layout, int screenW)
+    private static void DrawHud(Game game, ArenaLayout layout, int screenW, bool isMuted)
     {
-        int hudY = Math.Max(18, (int)layout.Bounds.Y - 40);
+        int hudY = Math.Max(22, (int)layout.Bounds.Y - 38);
         int leftX = (int)layout.Bounds.X;
         int rightX = (int)(layout.Bounds.X + layout.Bounds.Width);
 
-        Raylib.DrawText($"SCORE  {game.Score}", leftX, hudY, 24, Palette.TextPrimary);
+        PixelFont.Draw($"SCORE {game.Score}", leftX, hudY, 3, Palette.TextPrimary);
+        PixelFont.DrawRightAligned($"BEST {game.BestScore}", rightX, hudY, 3, Palette.TextMuted);
 
-        string bestText = $"BEST  {game.BestScore}";
-        int bestW = Raylib.MeasureText(bestText, 24);
-        Raylib.DrawText(bestText, rightX - bestW, hudY, 24, Palette.TextMuted);
-
-        if (game.State == GameState.GameOver)
-        {
-            const string msg = "GAME OVER  ·  Premi R o INVIO per riprovare";
-            int msgW = Raylib.MeasureText(msg, 22);
-            Raylib.DrawText(msg, (screenW - msgW) / 2, (int)(layout.Bounds.Y + layout.Bounds.Height) + 14, 22, Palette.SnakeDead);
-        }
-        else if (game.State == GameState.Victory)
-        {
-            const string msg = "ARENA COMPLETATA!  ·  Premi R o INVIO";
-            int msgW = Raylib.MeasureText(msg, 22);
-            Raylib.DrawText(msg, (screenW - msgW) / 2, (int)(layout.Bounds.Y + layout.Bounds.Height) + 14, 22, Palette.SnakeHead);
-        }
+        int footerY = (int)(layout.Bounds.Y + layout.Bounds.Height) + 16;
+        string statusHint = isMuted ? "[ESC] PAUSE   [M] AUDIO OFF   [F1] CRT" : "[ESC] PAUSE   [M] AUDIO ON   [F1] CRT";
+        PixelFont.DrawCentered(statusHint, screenW / 2, footerY, 2, Palette.TextMuted);
     }
 }

@@ -9,9 +9,9 @@ public sealed class ScreenManager
     public void ChangeScreen(IScreen nextScreen)
     {
         ArgumentNullException.ThrowIfNull(nextScreen);
-        _current.Exit();
+        _current?.Exit();
         _current = nextScreen;
-        _current.Enter();
+        _current!.Enter();
     }
 
     public void Update(float dt) => _current?.Update(dt);

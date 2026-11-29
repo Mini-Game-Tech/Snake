@@ -1,5 +1,6 @@
 ﻿using Raylib_cs;
 using Snake.Audio;
+using Snake.Rendering;
 using Snake.Screen;
 
 namespace Snake;
@@ -14,22 +15,36 @@ internal static class Program
     {
         Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
         Raylib.InitWindow(InitialWidth, InitialHeight, "Snake");
+        Raylib.SetExitKey(KeyboardKey.Null); // Evita che ESC chiuda subito la finestra invece di aprire PauseScreen
         Raylib.InitAudioDevice();
         Raylib.SetTargetFPS(TargetFps);
 
         using var audio = new AudioManager();
+        using var shaders = new Shaders();
         var screenManager = new ScreenManager();
-        screenManager.ChangeScreen(new PlayScreen(audio));
+        screenManager.ChangeScreen(new MenuScreen(screenManager, audio));
 
         while (!Raylib.WindowShouldClose())
         {
-            // Clamp dt per stabilita fisica/logica in caso di pause o resize
             float dt = Math.Min(Raylib.GetFrameTime(), 0.05f);
 
+            if (Raylib.IsKeyPressed(KeyboardKey.F1))
+                shaders.Enabled = !shaders.Enabled;
+
+            shaders.Update(dt);
             screenManager.Update(dt);
 
             Raylib.BeginDrawing();
-            screenManager.Draw();
+            if (shaders.Enabled)
+            {
+                shaders.BeginScene();
+                screenManager.Draw();
+                shaders.EndSceneAndPresent();
+            }
+            else
+            {
+                screenManager.Draw();
+            }
             Raylib.EndDrawing();
         }
 

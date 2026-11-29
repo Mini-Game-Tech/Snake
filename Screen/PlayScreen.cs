@@ -8,18 +8,29 @@ namespace Snake.Screen;
 
 public sealed class PlayScreen : IScreen
 {
-    private readonly Game _game = new(width: 20, height: 20, initialTickInterval: 0.13f);
+    private static int _sessionBestScore;
+
+    private readonly ScreenManager _screenManager;
+    private readonly AudioManager _audio;
+    private readonly float _initialTickInterval;
+
+    private readonly Game _game;
     private readonly Render _render = new();
     private readonly ParticleSystem _particles = new();
     private readonly ScreenShake _shake = new();
-    private readonly AudioManager _audio;
 
     private ArenaLayout _lastLayout;
     private int _eatStreak;
+    private bool _initialized;
+    private float _endTransitionTimer;
+    private bool _pendingEndScreen;
 
-    public PlayScreen(AudioManager audio)
+    public PlayScreen(ScreenManager screenManager, AudioManager audio, float initialTickInterval = 0.125f)
     {
+        _screenManager = screenManager;
         _audio = audio;
+        _initialTickInterval = initialTickInterval;
+        _game = new Game(width: 20, height: 20, initialTickInterval: initialTickInterval);
     }
 
     public void Enter()
@@ -27,7 +38,13 @@ public sealed class PlayScreen : IScreen
         _game.OnDirectionChanged += HandleDirectionChanged;
         _game.OnFoodEaten += HandleFoodEaten;
         _game.OnGameOver += HandleGameOver;
-        RestartRun();
+
+        // Resetta solo al primo ingresso, non quando si rientra dalla pausa
+        if (!_initialized)
+        {
+            _initialized = true;
+            RestartRun();
+        }
     }
 
     public void Exit()
@@ -44,9 +61,11 @@ public sealed class PlayScreen : IScreen
             _audio.ToggleMute();
         }
 
-        if (IsRestartRequested())
+        if (_game.State == GameState.Playing &&
+            (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.P)))
         {
-            RestartRun();
+            _audio.PlayTurn();
+            _screenManager.ChangeScreen(new PauseScreen(_screenManager, _audio, this, _initialTickInterval));
             return;
         }
 
@@ -54,16 +73,46 @@ public sealed class PlayScreen : IScreen
         _render.Update(dt);
         _particles.Update(dt);
         _shake.Update(dt);
+
+        if (_game.Score > _sessionBestScore)
+            _sessionBestScore = _game.Score;
+
+        if (_game.State == GameState.Victory && !_pendingEndScreen)
+        {
+            _pendingEndScreen = true;
+            _endTransitionTimer = 0.45f;
+        }
+
+        if (_pendingEndScreen)
+        {
+            _endTransitionTimer -= dt;
+            if (_endTransitionTimer <= 0f)
+            {
+                _pendingEndScreen = false;
+                int best = Math.Max(_game.BestScore, _sessionBestScore);
+                _screenManager.ChangeScreen(new GameOverScreen(
+                    _screenManager,
+                    _audio,
+                    this,
+                    _game.Score,
+                    best,
+                    _game.State == GameState.Victory,
+                    _initialTickInterval
+                ));
+            }
+        }
     }
 
     public void Draw()
     {
-        _render.DrawFrame(_game, _particles, _shake, out _lastLayout);
+        _render.DrawFrame(_game, _particles, _shake, _audio.IsMuted, out _lastLayout);
     }
 
     private void RestartRun()
     {
         _eatStreak = 0;
+        _pendingEndScreen = false;
+        _endTransitionTimer = 0f;
         _particles.Clear();
         _shake.Reset();
         _game.Reset();
@@ -95,8 +144,8 @@ public sealed class PlayScreen : IScreen
         );
         _particles.EmitBurst(headPos, Palette.SnakeDead, count: 36, minSpeed: 90f, maxSpeed: 320f);
         _shake.AddTrauma(0.65f);
-    }
 
-    private static bool IsRestartRequested() =>
-        Raylib.IsKeyPressed(KeyboardKey.R) || Raylib.IsKeyPressed(KeyboardKey.Enter);
+        _pendingEndScreen = true;
+        _endTransitionTimer = 0.55f;
+    }
 }
